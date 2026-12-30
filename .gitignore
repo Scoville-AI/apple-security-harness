@@ -1,0 +1,45 @@
+# --- generated state: per-machine, per-boot, and regenerated on demand -------
+# boots.jsonl and fire-log.txt carry hostnames and local timestamps; pool.json
+# is re-seeded from asbflag/pool.py on first run; the caches are rebuilt by nm.
+state/*
+!state/.gitkeep
+
+# --- scanner output: only valid for the exact collection it came from --------
+scan/*
+!scan/README.md
+
+# --- findings: your own research data, not shipped with the harness ----------
+# Keep findings local until a report is resolved. Commit a finding deliberately
+# if you ever want to publish one, with `git add -f findings/<name>`.
+findings/*
+!findings/README.md
+
+# --- extracted kernel collections and images: large and build-specific -------
+*.macho
+*.kernelcache
+kernelcache
+*.dmg
+*.dmg.gz
+*.ipsw
+*.im4p
+*.kdk
+
+# --- build and run artifacts --------------------------------------------------
+__pycache__/
+*.py[cod]
+*.so
+*.o
+*.dSYM/
+tests/fixtures/poc-artifact.bin
+
+# --- compiled probes (built from the .c sources in tools/) --------------------
+tools/flags
+tools/ucprobe
+tools/ucsurf
+tools/kcextract
+
+# --- macOS ---------------------------------------------------------------------
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes

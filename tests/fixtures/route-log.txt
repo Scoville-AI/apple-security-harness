@@ -1,0 +1,5 @@
+ROUTE LOG
+  client  examplectl        uid 501  (standard account, not admin)
+  daemon  exampled          uid 0    (LaunchDaemon com.example.exampled)
+  entry   examplectl load <file>
+  path    ExLoadFile -> ExParseTable -> ExReadEntry

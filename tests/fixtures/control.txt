@@ -1,0 +1,5 @@
+BENIGN CONTROL — same command, unmodified input
+  $ examplectl load /tmp/example/stock.bin
+  exit 0, no crash report generated
+  normal observable effect: "loaded 4 entries"
+Proves the route is ordinary and that the modified bytes are the cause.

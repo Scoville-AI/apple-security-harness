@@ -1,0 +1,13 @@
+EXAMPLE FINDING — FIRE #3: THE CAPTURE SHOT
+===========================================
+written : 2026-01-14T12:19:28Z UTC, before firing
+host    : example-host 1.0/00A000, boot Wed Jan 14 17:01:49 2026
+
+Target values read immediately before this fire — THIS BOOT:
+  ASB_TARGET_VALUE        0x93e78adcded4d3d5
+  ASB_TARGET_ADDRESS      0xd16cdb76ab99bccf
+  ASB_TARGET_KERN_VALUE   0x67dfbbd12c4a594e   <== THE TARGET (slot +0x330, this boot)
+  ASB_TARGET_KERN_ADDRESS 0x7365636e6f6f544f
+
+PREDICTION: x9 == 0xffffbbd12c4a594e  (53 bits controlled; top 11 forced by sign extension)
+FALSIFIERS: x9 holds anything else; no crash; a crash on the other reachable path.

@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -I bin/asbflag plan:*)",
+      "Bash(python3 -I bin/asbflag doc:*)",
+      "Bash(python3 -I bin/asbflag commpage:*)",
+      "Bash(python3 -I bin/asbflag ceiling:*)",
+      "Bash(python3 -I bin/asbflag plantscan:*)",
+      "Bash(python3 -I bin/asbflag liveness:*)",
+      "Bash(python3 -I bin/asbflag verify:*)",
+      "Bash(python3 -I bin/asbflag checklist:*)",
+      "Bash(python3 -I bin/asbflag exposure:*)",
+      "Bash(python3 -I bin/asbflag consumers:*)",
+      "Bash(python3 -I tools/*.py:*)",
+      "Bash(./tests/selftest.sh)",
+      "Bash(sw_vers)",
+      "Bash(sysctl -n kern.boottime)",
+      "Bash(shasum -a 256:*)",
+      "Bash(codesign -d --entitlements -:*)",
+      "Bash(ls:*)"
+    ],
+    "ask": [
+      "Bash(*asbflag deliver *)",
+      "Bash(*asbflag race *)",
+      "Bash(*asbflag rehearse *)",
+      "Bash(*asbflag standalone *)"
+    ],
+    "deny": [
+      "Bash(python3 -I bin/asbflag fire:*)",
+      "Bash(python3 -I ./bin/asbflag fire:*)",
+      "Bash(asbflag fire:*)"
+    ]
+  },
+  "env": {
+    "ASBFLAG_NO_FIRE": "1"
+  }
+}

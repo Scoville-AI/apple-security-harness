@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""asbflag - ASB target-flag capture harness entry point.
+
+Self-locating: works from any directory, with no installation and no PYTHONPATH.
+"""
+import os, sys
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_root = os.path.dirname(_here)
+if _root not in sys.path:
+    sys.path.insert(0, _root)
+os.environ.setdefault("ASB_HOME", _root)
+
+from asbflag.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,292 @@
+{"app_name": "exampled", "timestamp": "2026-01-08 17:12:57.00 +0500", "bug_type": "309", "os_version": "ExampleOS 1.0 (00A000)", "incident_id": "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB", "name": "exampled"}
+{
+ "uptime": 300,
+ "version": 2,
+ "userID": 0,
+ "modelCode": "Example1,1",
+ "osVersion": {
+  "train": "ExampleOS 1.0",
+  "build": "00A000",
+  "releaseType": "User"
+ },
+ "captureTime": "2026-01-08 17:12:57.00 +0500",
+ "incident": "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB",
+ "pid": 536,
+ "cpuType": "ARM-64",
+ "procName": "exampled",
+ "procPath": "/usr/libexec/exampled",
+ "parentProc": "launchd",
+ "parentPid": 1,
+ "bootSessionUUID": "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB",
+ "exception": {
+  "type": "EXC_BAD_ACCESS",
+  "signal": "SIGSEGV",
+  "subtype": "KERN_INVALID_ADDRESS at 0x0000002004574144"
+ },
+ "faultingThread": 1,
+ "threads": [
+  {
+   "id": 1,
+   "frames": [
+    {
+     "imageOffset": 4096,
+     "symbol": "main",
+     "symbolLocation": 16,
+     "imageIndex": 0
+    }
+   ],
+   "threadState": {
+    "flavor": "ARM_THREAD_STATE64",
+    "x": [
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": 2,
+   "triggered": true,
+   "threadState": {
+    "flavor": "ARM_THREAD_STATE64",
+    "x": [
+     {
+      "value": 137438953472
+     },
+     {
+      "value": 1165235270
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 72827204
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 13790277121101534278
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": 0
+     }
+    ],
+    "fp": {
+     "value": 6157238528
+    },
+    "lr": {
+     "value": 4294987776
+    },
+    "sp": {
+     "value": 6157238272
+    },
+    "cpsr": {
+     "value": 2147483648
+    },
+    "pc": {
+     "value": 4294983744,
+     "matchesCrashFrame": 1
+    },
+    "far": {
+     "value": 137511780676
+    },
+    "esr": {
+     "value": 2449473542,
+     "description": "(Data Abort) byte read Translation fault"
+    }
+   },
+   "frames": [
+    {
+     "imageOffset": 16448,
+     "symbol": "ExReadEntry",
+     "symbolLocation": 64,
+     "imageIndex": 1
+    },
+    {
+     "imageOffset": 20480,
+     "symbol": "ExParseTable",
+     "symbolLocation": 256,
+     "imageIndex": 1
+    },
+    {
+     "imageOffset": 24576,
+     "symbol": "ExLoadFile",
+     "symbolLocation": 512,
+     "imageIndex": 1
+    },
+    {
+     "imageOffset": 8192,
+     "imageIndex": 0
+    }
+   ]
+  }
+ ],
+ "usedImages": [
+  {
+   "name": "exampled",
+   "path": "/usr/libexec/exampled",
+   "base": 4294967296,
+   "size": 16384,
+   "arch": "arm64e"
+  },
+  {
+   "name": "ExampleParser",
+   "path": "/Library/Example/ExampleParser",
+   "base": 4294967296,
+   "size": 32768,
+   "arch": "arm64e"
+  }
+ ],
+ "bug_type": "309"
+}

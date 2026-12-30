@@ -1,0 +1,11 @@
+010006c0  ldr     x9, [x23]
+010006c4  and     x8, x9, #0xfffffffffffffff
+010006c8  cmp     x8, #0x4
+010006cc  lsr     x9, x9, #60
+010006d0  cmp     x9, #0x9
+010006d4  b.ne    0x1000800
+010006d8  mov     x0, x19
+010006dc  bl      0x1002a00
+010007f8  mov     x20, #0
+010007fc  ldr     x8, [x20]
+01000800  ret

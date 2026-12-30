@@ -1,0 +1,7 @@
+PRE-FIRE RECORD — written 2026-01-08 17:11:40 PKT BEFORE firing
+Live ASB_TARGET_VALUE (commpage+0x320) this boot: 0xbf60e7fa45741446
+Trigger account: testuser uid 501 (standard, no admin)
+Input: /tmp/example/case.bin
+PREDICTION: exampled (userID 0, parent launchd) EXC_BAD_ACCESS in ExReadEntry
+  x10 == 0xbf60e7fa45741446   x1 == 0x45741446   x8 == 0x4574144   far == x0 + 0x4574144
+FALSIFIERS: x10 holds anything else; the client crashes instead; an authorization error for uid 501.
