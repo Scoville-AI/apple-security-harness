@@ -33,6 +33,9 @@ def subi(d, n, i): return 0xd1000000 | i << 10 | n << 5 | d
 def cmpw(n, i): return 0x7100001f | i << 10 | n << 5
 def cmpx(n, i): return 0xf100001f | i << 10 | n << 5
 def andff(d, n): return 0x12001c00 | n << 5 | d                       # and wD, wN, #0xff
+def addw(d, n, m): return 0x0b000000 | m << 16 | n << 5 | d           # add wD, wN, wM (32-bit)
+def addx(d, n, m): return 0x8b000000 | m << 16 | n << 5 | d           # add xD, xN, xM (64-bit)
+def brk(imm): return 0xd4200000 | imm << 5
 def mulw(d, n, m): return 0x1b007c00 | m << 16 | n << 5 | d
 def umull(d, n, m): return 0x9ba07c00 | m << 16 | n << 5 | d
 def ldrx(d, n, o=0): return 0xf9400000 | o // 8 << 10 | n << 5 | d
@@ -128,6 +131,32 @@ def code():
     t.fn('_bug_argsize', PACIBSP, ldrx(1, 2, 0x30), ldrw(2, 2, 0x38), call('_memmove'), RETAB)
     t.fn('_ok_argsize', PACIBSP, ldrx(1, 2, 0x30), ldrw(2, 2, 0x38), cmpw(2, 64), bcc('hi', 2),
          call('_memmove'), RETAB)
+    # cmpwrap: a 32-bit add whose result is bounded by a 64-bit compare, so the wrap
+    # happens before the check ever sees it; the twin does the add at full width
+    t.fn('_bug_cmp_narrow', PACIBSP, addw(8, 0, 1), cmpx(8, 64), bcc('hi', 2),
+         call('_memmove'), RETAB)
+    t.fn('_ok_cmp_wide', PACIBSP, addx(8, 0, 1), cmpx(8, 64), bcc('hi', 2),
+         call('_memmove'), RETAB)
+    # dstalloc: a destination allocated FROM the copy length cannot be overflowed by it;
+    # the twin allocates a constant and copies an untrusted length into it
+    t.fn('_ok_dst_selfsized', PACIBSP, movr(0, 3), call('_IOMalloc_external'), movr(2, 3),
+         call('_memmove'), RETAB)
+    t.fn('_bug_dst_fixed', PACIBSP, movz(0, 64), call('_IOMalloc_external'), movr(2, 3),
+         call('_memmove'), RETAB)
+    # dblfetch: the same field read twice with a call between the reads
+    t.fn('_bug_double_fetch', PACIBSP, ldrh(8, 1, 4), ('bl', '_helper'), ldrh(2, 1, 4),
+         call('_memmove'), RETAB)
+    t.fn('_ok_single_fetch', PACIBSP, ldrh(8, 1, 4), ('bl', '_helper'), movr(2, 8),
+         call('_memmove'), RETAB)
+    # bsafescan: a compiler-inserted bounds trap, and the same check without one
+    t.fn('_bug_bounds_trap', PACIBSP, cmpx(1, 8), bcc('lo', 2), brk(0x5500), RETAB)
+    t.fn('_ok_no_trap', PACIBSP, cmpx(1, 8), bcc('lo', 2), NOP, RETAB)
+    # authzscan: one exported method calls the gate, one reaches it through a wrapper,
+    # and one skips it - which is the whole finding (§9)
+    t.fn('_check_authz', PACIBSP, NOP, RETAB)
+    t.fn('_svc_gated', PACIBSP, ('bl', '_check_authz'), ('bl', '_helper'), RETAB)
+    t.fn('_svc_wrapped', PACIBSP, ('bl', '_svc_gated'), RETAB)
+    t.fn('_svc_ungated', PACIBSP, ('bl', '_helper'), RETAB)
     # fnbounds: a function nm knows nothing about
     t.fn('stripped', PACIBSP, NOP, RETAB, sym=False)
     assert t.pos <= KEXT_END

@@ -36,6 +36,8 @@ EXTRACT = ("and", "lsr", "lsl", "ubfx", "ubfiz", "sbfx", "sbfiz", "bfxil",
            "ror", "extr", "rev", "rev16", "rev32", "sxtw", "sxth", "sxtb",
            "uxtw", "uxth", "uxtb", "asr")
 CALLER_SAVED = {"x%d" % i for i in range(0, 19)} | {"lr", "x30"}
+CSR_ORDER = ["x%d" % i for i in range(19, 29)]          # x19-x28, callee-saved
+CSR = set(CSR_ORDER)
 
 
 def norm(r):
@@ -207,6 +209,43 @@ def analyse(path, fault_addr=None, out=None):
         out.check(True, "no prologue found before the fault",
                   "the caller's callee-saved set is intact at the fault - that is "
                   "where a planted value is still live")
+
+    # ---- test 2b: which callee-saved registers are never written ---------
+    # The right question is not "is it callee-saved?" but "does anything between the
+    # plant and the fault write it?" (§4). A caller's value survives in a register
+    # this frame never touches, however many frames deep the fault is.
+    out.head("§4 test 2b - callee-saved registers UNWRITTEN between entry and the fault")
+    entry = pro["addr"] if pro else rows[0]["addr"]
+    written, spilled = set(), set()
+    for i in range(fi + 1):
+        r = rows[i]
+        if r["addr"] < entry:
+            continue
+        for d in dests(r):
+            written.add(d)
+        if r["mn"] in ("stp", "str", "stur"):
+            for g in (norm(x) for x in REG.findall(r["ops"])):
+                if g in CSR:
+                    spilled.add(g)
+        if r["mn"] in ("bl", "blr", "blraa", "blrab"):
+            # a call may reuse any callee-saved register and restore it before returning,
+            # which preserves the caller's value: a spill is not a loss
+            pass
+    intact = [r for r in CSR_ORDER if r not in written]
+    if intact:
+        out.check(True, "%d callee-saved register(s) never written in this frame"
+                        % len(intact), ", ".join(intact))
+        out.rule("a value a CALLER left in one of these is still live at the fault - that is "
+                 "the cheapest plant there is, because it costs no geometry (§4).")
+    else:
+        out.note("every callee-saved register is written between entry and the fault; "
+                 "nothing a caller planted survives in this frame.")
+    if spilled:
+        out.note("spilled and therefore restorable: %s - a spill preserves the caller's "
+                 "value, it does not destroy it." % ", ".join(sorted(spilled)))
+    out.note("this frame only. A TAIL CALL destroys the frame before the branch, so a value "
+             "that survives to a tail call does NOT survive past it - read the exit, not just "
+             "the calls (§4).")
 
     # ---- test 3 ----------------------------------------------------------
     out.head("§4 test 3 - fault before the damaging operation?")

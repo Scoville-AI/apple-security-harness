@@ -15,6 +15,24 @@ PHASES = [
         "every time. Inherited notes in a handoff were wrong three times (§2).",
         "Ask who reaches it unprivileged. An interface whose every entry point needs "
         "a privilege you cannot get is not surface (§10).",
+        "A user-client sweep cannot see a driver that publishes no user client, and "
+        "that omission reads like coverage: `tools/matchscan.py` names them (§10).",
+        "Ask whether a FAULT is reachable at all, not just whether the bug is real. "
+        "An overrun that cannot leave its allocation's size class never crashes, "
+        "however many times you fire it (§4).",
+    ]),
+    ("0b. THE TWO CHEAP SEAMS - no crash, no reboot (§9, §9b)", [
+        "Before committing to a parser, consider the seams that cost a read: an "
+        "exported method that skips its siblings' authorization check (§9), and a "
+        "channel that hands a privileged address to an unprivileged reader (§9b).",
+        "Invert the gate question: find the check, map everything that reaches it, "
+        "and name the exported entry points missing from that map. "
+        "`tools/authzscan.py --gate <fn> --entries <exported>`.",
+        "Sweep readable channels for address shapes, ALWAYS with a planted canary - "
+        "the expected answer is 'nothing', so an unvalidated sweep proves nothing. "
+        "`tools/vascan.py <dump> --canary 0x...` (§3).",
+        "Grade these on the boundary and a measured impact ladder, not on registers: "
+        "§15 does not apply, and the interaction floor must be MEASURED (§9).",
     ]),
     ("1. DELIVERY  <- before any geometry (§1)", [
         "Push the MINIMAL malformed input through the REAL delivery tool. "
@@ -35,6 +53,19 @@ PHASES = [
         "string routine and a privilege check look identical.",
         "Enumerate EVERY dispatch mechanism before claiming the surface is covered.",
     ]),
+    ("2b. IF YOU ARE GOING TO FUZZ IT, MEASURE IT FIRST  (§3b)", [
+        "Hand-build the inputs that SHOULD be rejected and count how many are. All of "
+        "them detected means move on, and you learn that in minutes. Rank by how the "
+        "code answers your inputs, never by how much hardening is compiled in.",
+        "Verify the guarded allocator is actually MAPPED in the running process. "
+        "Launchers strip the variables that enable it, so a long campaign can run "
+        "entirely unguarded.",
+        "Count DISTINCT cases, not iterations: a fork-per-case harness that forgets to "
+        "advance the generator in the parent runs one input forever.",
+        "Mutate the store in place instead of re-delivering the whole artifact, and "
+        "find out which regions are DEAD before aiming at them - a mutation in a region "
+        "nothing reads looks exactly like a missing validator.",
+    ]),
     ("3. A RELIABLE CRASH, OR A MEASURED IMPACT", [
         "Get the crash first. Do not design the crash and the evidence together.",
         "Verify the caller selects the path your model assumes - find the mode/flags "
@@ -53,6 +84,10 @@ PHASES = [
         "`asbflag liveness <disasm> --fault 0xVA` - what is live AT the fault, the "
         "single-scratch funnel, the prologue test, and the faulting load's "
         "destination register, which a data abort does not write.",
+        "The question is never 'is it callee-saved?' but 'does anything between the "
+        "plant and the fault write it?' - `liveness` lists the callee-saved registers "
+        "this frame never touches, which is where a CALLER's planted value is still "
+        "live. A tail call destroys the frame first, so read the exit too (§4).",
         "Confirm causally: change the input, re-run, see the register track it.",
     ]),
     ("5. THE CEILING  (§11)", [

@@ -168,10 +168,87 @@ bug — usually in the tool.
 Fill a destination with a recognisable pattern before the operation. "Partially initialised" is not
 a finding until you can show which bytes the code wrote and which it left.
 
+### A table has a length, and reading past it invents entries
+
+A scanner that finds a table by its base address and then walks a fixed number of slots will read
+whatever follows the table and report it as data. The results look exactly like real entries —
+plausible addresses, plausible indices — and they are pure artifact. Every one of those phantom rows
+then costs an audit.
+
+Recover the **entry count** from wherever the code gets it and stop there. Where the count is not
+available, bound the walk by something structural (the next symbol, the end of the section) and say
+in the output which bound was used, so a reader can tell a measured table from a guessed one.
+
 ### Count idioms, not rows
 
 A scanner's hundred results are often one inlined pattern repeated. Classify by shape at the anchor
 before triaging, or you will audit the same construct a hundred times.
+
+---
+
+## 3b. Fuzzing campaigns: making a negative result mean something
+
+A campaign's product is almost always a negative, and a negative is worth exactly as much as your
+ability to say what it covered. Everything here exists because a campaign ran for a long time and
+then turned out to have been measuring nothing.
+
+### Measure the target's detection rate before investing in it
+
+Hand-build the dozen or two inputs that are *supposed* to be rejected — the boundary cases a
+competent parser catches — and count how many it catches. A target that detects all of them is a
+target to leave alone, and you learn that in minutes instead of days. A target that mishandles one
+of them has just told you where to spend the campaign.
+
+Do **not** use the count of compiled-in hardening as the proxy for this. A target with no hardening
+at all can still reject every boundary case, and a heavily hardened one can be soft; the only thing
+that predicts a campaign's outcome is how the code answers inputs designed to break it. Measuring
+the mitigations instead of the behaviour sends you at the wrong target twice over — once by
+chasing the unhardened one, once by skipping the hardened one.
+
+### Verify the guarded allocator actually loaded
+
+Guarded allocation is usually what converts a silent overrun into a crash, so an unguarded campaign
+can miss the very bug it was run to find. The environment variables that enable it are routinely
+stripped when a process is started through a launcher or a helper, which means the campaign you
+believe is guarded may be entirely unguarded.
+
+Check that the library is mapped **in the running process**, once per campaign. Intent is not
+evidence; a mapped region is.
+
+### Count distinct cases, not iterations
+
+A fork-per-case harness that mutates in the child and forgets to advance the generator in the
+parent runs *one* input as many times as you let it, and reports the iteration count as coverage.
+Dry-run the generator alone, hash each case and count the unique ones, before the harness is handed
+anything. A campaign figure you cannot decompose into distinct inputs is not a figure.
+
+### Re-deliver nothing you can mutate in place
+
+Where the consumer reads from a store you can already write to, mutate the store and re-run the
+consumer. Rebuilding and re-delivering the whole artifact for every case is usually most of the
+cost of a campaign, and removing it is the difference between thousands of cases and millions.
+
+### Know which bytes are dead before you mutate them
+
+A container can hold regions that are structurally valid and never read: superseded copies left
+behind by a copy-on-write update, free space that still parses, duplicated metadata only one of
+which is live. A mutation landing there changes nothing.
+
+This distorts a detection-rate measurement in the direction that looks like a finding: inputs that
+produce no reaction read as "accepted without validation" when in truth they were never read.
+Establish which regions are live first, and aim the campaign at those.
+
+### Two more that pay for themselves
+
+* **Populate the target before fuzzing it.** An empty container exercises almost none of the
+  parser; the interesting paths need the structures to exist.
+* **Use self-identifying structures to label coverage.** Where objects carry a type tag or their own
+  checksum, record which structure each case actually hit. Coverage is then a table naming what was
+  exercised, which is what makes the negative quotable, instead of one number.
+
+State the coverage with the negative, and say plainly what the campaign did not reach (§3). Then
+stop: when the hand-built boundary cases are all detected and a large random campaign adds nothing,
+record the figure and choose another target (§10).
 
 ---
 
@@ -209,6 +286,22 @@ the evidence for exactly this reason.
 A bulk copy faults at the first unmapped page, so the registers then hold bytes from just *before*
 that boundary — adjacent memory, not the controlled bytes at the start. A big out-of-bounds copy is
 good evidence of a defect and usually poor geometry for showing control.
+
+### A small overrun may not be able to fault at all
+
+An allocator does not hand out the size you asked for; it hands out the size class that contains
+it. A few bytes past the end of an object therefore land inside the same mapped region as the
+object, and no fault is possible however many times you run it. This is not a reliability problem
+to be retried — it is structural, and it decides whether a defect can ever produce a register dump.
+
+So before designing any proof that needs a fault, resolve **the size class, not the object size**,
+and check whether the overrun can leave it. A bug can be entirely real, with the out-of-bounds
+write demonstrated by other means, and still be unable to produce the crash a register-state claim
+requires. Say that in the report rather than firing at it repeatedly.
+
+The counterpart is a bound that silently caps the overrun: a capacity field clamped somewhere
+upstream can hold the write inside the allocation even where the arithmetic looks unbounded, so
+resolve both the clamp and the size class before concluding either way (§2, §10).
 
 ### Search your input for every register value — then go further
 
@@ -356,6 +449,17 @@ demonstrate depends entirely on **which process you can make run it**.
 * **Attribute by log, not by result.** Two different code paths can leave the same on-disk effect.
   Establish which one ran from the system log, or build a **discriminating oracle**: an observable
   that only one path can produce.
+* **A shipped binary is not evidence that it runs.** A component can declare a helper, ship it, and
+  never invoke it, because the work has moved to a newer mechanism that runs as a different user.
+  Auditing the vestigial binary then proves nothing: the privileged path is whichever one the
+  daemon's own log says it took. Read that first, and if the two mechanisms run as different users,
+  the boundary you can claim differs with them — one of them may be the victim crashing their own
+  process.
+* **The same code behaves differently depending on who runs it.** A hardening check can abort the
+  stock binary for an unprivileged user while the privileged runner executes the identical code to
+  completion, and the privileged run may also be silent. So "it dies immediately when I run it" is
+  not a dead end, and "nothing appears in the log" is not proof it did not run. Establish which of
+  the two you are looking at before concluding anything from either.
 * **Prove the boundary with a throwaway unprivileged account.** Create a standard user, run the
   trigger as that user, and prove the client's user id from the log rather than from how you
   launched it. This turns a weak "administrator to root" into "standard user to root". Delete the
@@ -400,6 +504,47 @@ the report as non-reproducible.
 
 ---
 
+## 9b. The disclosure seam: privileged addresses handed to an unprivileged reader
+
+The third cheap seam, next to §9. Diagnostic and introspection channels exist to report internal
+state, they are readable without privilege by design, and some of what they report is a pointer. A
+leaked kernel or daemon address is not corruption, but it defeats address-space randomisation, so
+it is a real finding on its own and it is the enabling half of somebody else's exploit.
+
+It costs no crash, no reboot and no reconstruction: every channel here is a read.
+
+Procedure:
+
+1. **Enumerate the channels a restricted process can read at all** — object registries and property
+   trees, statistics and counter interfaces, process and thread introspection, descriptor listings,
+   whatever the platform's log exposes to a non-privileged reader.
+2. **Dump each one** and scan the values for the shape of a privileged address. Scan integers,
+   strings, and aligned words inside opaque blobs: the same value can be reported in all three
+   forms, and a scanner that reads only one of them under-reports.
+3. **Separate the shapes.** A raw address, a signed or tagged pointer, and an obfuscated or
+   truncated one all look different. A platform that obfuscates pointers before publishing them has
+   mitigated the leak, so the shape you find decides whether you have a finding at all.
+4. **Then widen past the serialised view.** A property interface typically serialises only part of
+   what it will answer: keys fetched individually are not in the dump. Harvest candidate key names
+   from the binaries and ask for each by name.
+5. **Hold the state open.** Some values only appear once a client exists, a device is attached, or a
+   session is running. Re-dump under each of those conditions.
+
+Two disciplines carry the result, both from §3:
+
+* **Validate the scanner with a planted value** of each shape it claims to find. A sweep over
+  megabytes of properties that reports nothing is otherwise indistinguishable from a broken regex,
+  and this is a seam where the expected answer *is* "nothing".
+* **State the coverage.** Which channels, which shapes, under which conditions, and explicitly which
+  ones you did not reach. A clean result stated with its coverage is a usable result; one stated
+  without it is not evidence of anything.
+
+Expect clean. Most of this class gets fixed once and stays fixed, so the value of the sweep is a
+defensible negative for the areas you intend to claim are clean — and the occasional channel that
+nobody re-checked after the original fix.
+
+---
+
 ## 10. Choosing what to hunt
 
 * **Prefer formats and interfaces with 64-bit attacker-controlled fields.** Thirty-two controlled
@@ -416,6 +561,12 @@ the report as non-reproducible.
   narrowing all bound a value with no comparison instruction in sight.
 * **Reachability beats novelty.** A seam that has produced findings before is usually worth
   re-visiting over an unexplored one that may have no attacker-reachable entry at all.
+* **Let the target's own answers rank it.** Before committing to a parser, measure how it handles a
+  handful of inputs built to break it. That figure predicts a campaign's outcome where the count of
+  compiled-in hardening does not (§3b).
+* **Ask whether a fault is reachable, not just whether the bug is real.** If the overrun cannot
+  leave its allocation's size class, no amount of trying produces the crash a register-state claim
+  needs (§4).
 * **Check who reaches it unprivileged.** An interface whose every entry point requires a privilege
   you cannot obtain is not surface, however interesting the code is.
 

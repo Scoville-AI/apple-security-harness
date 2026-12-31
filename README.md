@@ -14,7 +14,7 @@ reporting it so the claim survives review.**
 This harness is built out of the methods that actually suited me — the ones that found
 bugs, rather than the ones that sounded right. Most of what is in here was learned the
 expensive way: by burning reboots on assumptions that turned out to be wrong, and then
-writing down what the mistake actually was. `METHODOLOGY.md` is that record, 15
+writing down what the mistake actually was. `METHODOLOGY.md` is that record, 17
 sections of it, and every command in the harness implements a piece of it.
 
 **If you look at this and think something can be done better — open a PR.** I will
@@ -63,6 +63,9 @@ survives review and a report that gets argued down to nothing.
 | a crash log | a mechanical verdict: exact match, bits matched, bits controlled, prediction pairing, and what is *not* claimed |
 | a crash in a userspace process | which ROOT daemon imports the same parser and runs as whom, the stock CLI that drives it, the client's uid proved from the system log, and `.ips` verification with decimal registers and derived-register predictions |
 | a reproduced result | the checklist as a gate, a duplicate check scaffold, a standalone-PoC test, and a staged submission inside the vendor's field limits |
+| a daemon or service rather than a parser | the authorization seam: the gate question inverted, so you get the **exported** methods that reach no check, next to the siblings that do |
+| a target you are about to fuzz for a week | the measurement that ranks it in minutes, and the three ways a campaign measures nothing |
+| an introspection channel and a hunch | every privileged address shape in its output, separated from the two standing false positives, with a planted canary proving the sweep works |
 
 It does **not** find bugs for you, and it does not fire shots for you. It removes the
 ways a real finding gets wasted.
@@ -85,7 +88,7 @@ on AArch64 keeps its old value (§4).
 ```sh
 git clone https://github.com/iabdullah215/apple-security-harness.git
 cd apple-security-harness
-./tests/selftest.sh                 # 82 assertions, nothing destructive
+./tests/selftest.sh                 # 107 assertions, nothing destructive
 
 python3 -I bin/asbflag plan          # the order of work, and why it is that order
 python3 -I bin/asbflag doc           # list the methodology sections
@@ -104,6 +107,7 @@ Optional environment:
 | `ASB_KC` | path to an extracted kernel collection, used by the `tools/` scripts |
 | `ASB_HOME` | kit root, if you relocate the parts |
 | `ASB_SYMS` | symbol cache path (default `<kit>/state/.syms.cache`) |
+| `ASB_STATE` | where the durable records live (default `<kit>/state`) — point it elsewhere for a test or a throwaway experiment, so no synthetic prediction is ever written beside the real ones |
 | `ASBFLAG_NO_FIRE` | set to `1` to make `asbflag fire` refuse — set it for every AI agent session |
 
 **New here? Read `docs/WALKTHROUGH.md`** — the whole loop driven through every command
@@ -153,7 +157,8 @@ These gates stop accidents. They are not a sandbox: an agent that gives commands
 pseudo-terminal passes the second one, and `deliver`, `race measure`, `rehearse` and
 `standalone` run whatever command or PoC you give them, with none of these gates. Make
 your agent ask before it runs those four, read what it asks for, and use a disposable
-machine for destructive work.
+machine for destructive work. Everything in `tools/` only reads, with one exception:
+`poison.py fill` writes the file you name it, so it is behind the same approval.
 
 A human fires, from their own shell, after staging is finished. A fire can cost a
 reboot and ends the session's analysis, so everything non-destructive goes first.
@@ -164,7 +169,7 @@ reboot and ends the session's analysis, so everything non-destructive goes first
 
 ```
 apple-security-harness/
-├── METHODOLOGY.md          the source of truth — 15 numbered sections
+├── METHODOLOGY.md          the source of truth — 17 numbered sections
 ├── README.md               this file
 ├── CONTRIBUTING.md         setup, rules for a change, how to add a test
 ├── SECURITY.md             what not to post here, and how to report privately
@@ -174,10 +179,10 @@ apple-security-harness/
 ├── .claude/                Claude Code settings, and links into .agents/
 ├── bin/asbflag             CLI entry point, self-locating
 ├── asbflag/                the harness (25 modules, ~3.5k lines)
-├── tools/                  33 analysis scripts and probes
+├── tools/                  41 analysis scripts and probes
 │   └── build-specific/     worked examples bound to one build — read, do not run
 ├── docs/                   walkthrough, crash-log reference, finding template
-├── tests/                  synthetic fixtures + selftest.sh (82 assertions)
+├── tests/                  synthetic fixtures + selftest.sh (107 assertions)
 ├── findings/               one directory per finding (the harness reads/writes here)
 ├── scan/                   working output from the tools/ scanners
 └── state/                  pool, boot log, durable fire log, symbol caches
@@ -190,11 +195,11 @@ apple-security-harness/
 | `cli.py` | — | argument parsing and dispatch for all 21 subcommands |
 | `util.py` | — | shared helpers: 64-bit math, bit counting, sha256, gz-transparent reads, host/build info, the uniform PASS/FAIL printer |
 | `commpage.py` | 15 | read the four live slots by plain dereference, classify exact vs derived against the pool, record boot observations, judge cooperativity |
-| `pool.py` | 15 | the eight-constant table; harvest it from a kernel collection by anchoring on a known entry and reading the neighbouring qwords |
+| `pool.py` | 15 | the eight-constant table; harvest it from a kernel collection by anchoring on a known entry and reading the neighbouring qwords, and say when the stored table was harvested on a different build from the one running |
 | `ceiling.py` | 11, 15 | the constraint model (controlled mask + forced bits) and the exhaustion over the pool |
 | `panic.py` | 4, 8 | crash parsing done safely: parse `panicString` first, anchor on the faulting frame, **first-match** registers, esr decode, unslide; also userspace `.ips` (decimal `threadState`, process userID/parent, symbolicated frames) |
 | `plantscan.py` | 4 | the five search passes over your crafted input, with low-entropy noise filtered and the transformed-field warning stated when nothing matches |
-| `liveness.py` | 4 | backwards dataflow from the fault: last writer per register, extract widths, call-clobber risk, funnel and prologue tests |
+| `liveness.py` | 4 | backwards dataflow from the fault: last writer per register, extract widths, call-clobber risk, funnel and prologue tests, and the callee-saved registers this frame never writes — where a *caller's* planted value is still live |
 | `verify.py` | 4, 11 | the verdict: exact match, per-register bit overlap, controlled vs matched, prefire pairing, and what the stronger criteria do *not* claim |
 | `prefire.py` | 6 | the timestamped pre-fire record and the two durable logs |
 | `rehearse.py` | 5 | benign-variant rehearsal, with a required positive observation and a one-field-flipped diff check |
@@ -236,6 +241,7 @@ apple-security-harness/
 | `vtresolve.py` | resolve arm64e `blraa` virtual calls by PAC discriminator; `--build` writes the discriminator cache |
 | `pacdisc.py` | enumerate **every** function signed with a given discriminator — finds callbacks reachable only through pass-through wrappers |
 | `taintparams.py` | every function taking a given type by pointer/reference, with the register that parameter arrives in |
+| `matchscan.py` | the kexts a **user-client sweep never looks at** — no user client, still reachable by driver matching, and the omission reads like coverage |
 
 **IOKit / user-client surface**
 
@@ -265,11 +271,23 @@ apple-security-harness/
 | `copysites.py` | copy sinks — the planting medium for a deliberate over-copy |
 | `idxscan.py` | a user-origin field feeding an array index or pointer arithmetic |
 | `cppscan.py` | IOKit shapes where a user-controlled selector or index reaches a dispatch table |
+| `cmpwrap.py` | a bounds check the arithmetic **wraps past** — a narrow add under a wide compare. The check is real, dominates the use, and is defeated by two values whose sum wraps |
+| `dstalloc.py` | what **allocates the destination**, asked before the length is traced: a destination sized *from* the length cannot be overflowed by it, which closes most candidates in one question |
+| `dblfetch.py` | the same attacker field **read twice** with a call, branch or store between the reads |
+| `bsafescan.py` | compiler-inserted bounds traps, attributed per function — and what their **absence** does not mean |
+
+**The two cheap seams (§9, §9b)**
+
+| file | purpose |
+|---|---|
+| `authzscan.py` | inverts the gate question: find the authorization check, map everything that reaches it, and name the **exported** entry points missing from that map |
+| `vascan.py` | privileged addresses in a dump an unprivileged process can read, classified by shape — with `--canary`, because this seam's expected answer is "nothing" |
 
 **Userspace**
 
 | file | purpose |
 |---|---|
+| `poison.py` | poison a destination, then show which bytes the code wrote and which it left — "partially initialised" is not a finding until that is a map |
 | `flags.c` | print the four live slots and `vm_min_kernel_address` — the 20-line version of `asbflag commpage` |
 
 ### `docs/`
@@ -282,13 +300,13 @@ apple-security-harness/
 
 ### `tests/`
 
-`selftest.sh` runs 82 assertions. 36 of them come from `scanners.py`, which runs the
+`selftest.sh` runs 107 assertions. 48 of them come from `scanners.py`, which runs the
 tools in `tools/` over a tiny synthetic kernel collection built by `mkcollection.py`: each
 planted bug must be reported and its safe twin must not. Those need `capstone` and the
 Xcode command line tools, and are reported as SKIPPED without them. **If you change a
 scanner, or add one, plant its shape there.**
 
-The other 46 run against the synthetic fixtures in `tests/fixtures`, so
+The other 59 run against the synthetic fixtures in `tests/fixtures`, so
 a failure means the harness stopped reproducing a known-good analysis of a known input,
 not that a string changed. The fixtures cover a verbatim plant, a masked plant, the
 faulting-destination shape, the single-scratch funnel, a minimal PoC, a kernel crash
@@ -358,8 +376,8 @@ is a CLI, so any agent that can read files and run commands can use it.
 | path | what it holds |
 |---|---|
 | `AGENTS.md` | the rules. Many agents read it by themselves; `CLAUDE.md` and `GEMINI.md` import it for tools that look for those names |
-| `.agents/skills/` | **9 skills**, one `SKILL.md` each, starting with `asb-hunt` |
-| `.agents/roles/` | **6 roles** for subagents: surface scout, fault analyst, capture engineer, delivery prover, duplicate checker, report packager |
+| `.agents/skills/` | **10 skills**, one `SKILL.md` each, starting with `asb-hunt` |
+| `.agents/roles/` | **7 roles** for subagents: surface scout, fault analyst, capture engineer, delivery prover, seam prober, duplicate checker, report packager |
 | `.agents/commands/` | **6 prompts**: `hunt-plan`, `hunt-analyze`, `hunt-stage`, `hunt-gate`, `hunt-package` and `flag-status` |
 
 If yours does not pick these up, start with:

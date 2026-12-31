@@ -6,10 +6,17 @@
 # known input - not just that a string changed.
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd)
-A="python3 -I $K/bin/asbflag"
 F="$K/tests/fixtures"
-T="$K/state/selftest"
-rm -rf "$T"; mkdir -p "$T"
+# The harness appends every prediction to a durable log (§6), and that log is
+# evidence.  Point the whole run at a throwaway state directory so no synthetic
+# record is ever written beside the real ones - a fixture prediction names this
+# boot's live value and would be indistinguishable from a real one afterwards.
+T=$(mktemp -d "${TMPDIR:-/tmp}/asb-selftest.XXXXXX")
+export ASB_STATE="$T/state"
+A="python3 -I $K/bin/asbflag"
+mkdir -p "$T" "$ASB_STATE"
+real_log="$K/state/fire-log.txt"
+log_before=$(cksum "$real_log" 2>/dev/null || echo absent)
 pass=0; fail=0
 
 t() { # t <name> <expected-substring> <command...>
@@ -23,9 +30,18 @@ t() { # t <name> <expected-substring> <command...>
   fi
 }
 
+logcheck() { # the durable log must be byte-identical after a whole test run
+  now=$(cksum "$real_log" 2>/dev/null || echo absent)
+  if [ "$now" = "$log_before" ]; then echo UNTOUCHED
+  else echo "CHANGED  $log_before -> $now"; fi
+}
+
 echo "=== the value pool ==="
 t "pool lists 8 constants" "#7                           0xc7df4666456a598b" \
   $A pool
+if [ "$(uname)" = Darwin ]; then
+  t "pool names the build it was harvested on" "harvested on build" $A pool
+fi
 
 echo "=== verify: prediction, control bits, and the record that precedes the crash ==="
 t "x9 holds the predicted value" "x9 == predicted 0xffffbbd12c4a594e" \
@@ -60,6 +76,10 @@ t "single-scratch funnel detected" "destination of 6 loads" \
   $A liveness "$F/fault-funnel.txt" --fault 0x1000764
 t "prologue warning" "this function may spill and reuse" \
   $A liveness "$F/fault-funnel.txt" --fault 0x1000764
+t "callee-saved registers unwritten in the frame" "callee-saved register(s) never written" \
+  $A liveness "$F/fault-s8.txt" --fault 0x10007fc
+t "a tail call is called out as ending survival" "A TAIL CALL destroys the frame" \
+  $A liveness "$F/fault-s8.txt" --fault 0x10007fc
 
 echo "=== ceiling by exhaustion ==="
 t "53-bit sign-extended route is impossible" "NONE of the 8 entries" \
@@ -152,6 +172,38 @@ if [ "$(uname)" = Darwin ] && [ -d /usr/libexec ]; then
 fi
 t "fire --userspace still refuses in an agent context" "ASBFLAG_NO_FIRE is set" \
   env ASBFLAG_NO_FIRE=1 $A fire --finding "$T/u" --cmd "true" --userspace --confirm-lose-boot
+
+echo "=== §9b disclosure sweep, and the planted positive that validates it ==="
+V="python3 -I $K/tools/vascan.py"
+t "a leaked address in hex text is found" "0xfffffe00abcdef00" \
+  $V "$F/property-dump.bin" --lo 0xfffffe0000000000 --hi 0xffffffffffffffff
+t "a leaked address inside a binary blob is found" "0xfffffe0007004000" \
+  $V "$F/property-dump.bin" --lo 0xfffffe0000000000 --hi 0xffffffffffffffff
+t "a sign-extended 32-bit value is NOT reported as a leak" "SIGNEXT32=1" \
+  $V "$F/property-dump.bin" --lo 0xfffffe0000000000 --hi 0xffffffffffffffff --quiet
+t "the canary proves the scanner can see" "scanner is validated against a known positive" \
+  $V "$F/property-dump.bin" --canary 0xfffffe00abcdef00 --quiet \
+  --lo 0xfffffe0000000000 --hi 0xffffffffffffffff
+t "a canary it cannot see voids every negative" "every negative above is void" \
+  $V "$F/property-dump.bin" --canary 0xfffffe0099999999 --quiet \
+  --lo 0xfffffe0000000000 --hi 0xffffffffffffffff
+t "a byte-shifted view of one pointer is collapsed" "OVERLAP=1" \
+  $V "$F/property-dump.bin" --quiet --lo 0xfffffe0000000000 --hi 0xffffffffffffffff
+t "an empty dump is a broken read, not a clean result" "not a clean result" \
+  $V /dev/null
+
+echo "=== §3 poison: who wrote what ==="
+P="python3 -I $K/tools/poison.py"
+$P fill "$T/buf.bin" --size 256 >/dev/null
+python3 -I -c "import sys;p=sys.argv[1];d=bytearray(open(p,'rb').read());d[0:64]=b'H'*64;open(p,'wb').write(bytes(d))" "$T/buf.bin"
+t "the written span is measured, not guessed" "expect 0x000000-0x000040 written: PASS" \
+  $P diff "$T/buf.bin" --expect 0x0-0x40
+t "uninitialised bytes are named as the disclosure" "still the poison: never written" \
+  $P diff "$T/buf.bin"
+t "a wrong expectation fails" "written span is" $P diff "$T/buf.bin" --expect 0x0-0x80
+
+echo "=== evidence hygiene: a test run must not write into the real records ==="
+t "the durable pre-fire log is untouched" "UNTOUCHED" logcheck
 
 echo "=== docs ==="
 t "methodology sections served" "Analysing a crash" $A doc

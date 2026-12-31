@@ -14,7 +14,14 @@ def home():
 
 
 def state_dir():
-    d = os.path.join(home(), "state")
+    """Where the durable records live.
+
+    ASB_STATE moves them without moving the kit, which is what a test run or a
+    throwaway experiment must do: the pre-fire log in here is evidence (§6), and
+    a synthetic record written beside the real ones cannot be told from them
+    afterwards.
+    """
+    d = os.environ.get("ASB_STATE") or os.path.join(home(), "state")
     os.makedirs(d, exist_ok=True)
     return d
 

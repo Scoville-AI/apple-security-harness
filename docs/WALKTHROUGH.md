@@ -343,3 +343,86 @@ crash log, no pre-fire record and no `CLAIM.json`, because nothing is ever fired
 it needs instead is the sibling contrast, the measured impact ladder, the exact minimum
 of user interaction, and a PoC that restores anything it overwrites (§5). Use the
 `FINDING.md` skeleton in `FINDING-TEMPLATE.md` and drop the capture sections.
+
+---
+
+## The two seams that need no crash at all (§9, §9b)
+
+Neither of these fires anything, so neither costs a reboot or ends the session. Run them
+when the corruption queue is thin — or first, since they cost minutes.
+
+### The authorization seam: invert the gate question
+
+Do not scan a method's body for a check; the gate lives in a helper, a block, a shared
+second-level method or a caller (§2). Find the gate, map everything that reaches it, and
+name the **exported** entry points missing from that map:
+
+```sh
+python3 -I tools/authzscan.py <binary> --gate _check_authz \
+    --entries exported.txt --bounds fnbounds.txt --protected
+```
+
+On the synthetic fixture, with three exported methods, one of which skips the check:
+
+```
+UNGATED    0x...1330 _svc_ungated      no path to any gate within depth 3
+PROTECTED  0x...1310 _svc_gated        reaches _check_authz at depth 1
+PROTECTED  0x...1320 _svc_wrapped      reaches _svc_gated at depth 2
+// 1 of 3 entry points reach no gate
+// NOT MODELLED: an indirect or virtual call to a gate ... and whether the gate's RESULT
+// is consumed - a call site proves the check RAN, not that it GATED (§2).
+```
+
+The `PROTECTED` rows are not noise — they are the contrast that makes the finding, because
+they show the check was *expected* rather than merely absent. The wrapper row is why body
+scanning fails: nothing in `_svc_wrapped` contains a check.
+
+Two things the tool says it cannot answer, and you must: resolve any indirect call to a
+gate (`vtresolve.py`, `pacdisc.py`) and pass it as another `--gate`, and read the one
+branch that consumes the check's result.
+
+### The disclosure seam: sweep, but prove the sweep works
+
+```sh
+python3 -I tools/vascan.py tests/fixtures/property-dump.bin \
+    --lo 0xfffffe0000000000 --hi 0xffffffffffffffff --canary 0xfffffe00abcdef00
+```
+
+```
+RAW        0xfffffe0007004000  word~ x1    property-dump.bin+0xdf
+RAW        0xfffffe00abcdef00  hex   x1    property-dump.bin:hex
+// vascan: 4 distinct in-range values  RAW=2 TAGGED=0  (noise: SIGNEXT32=1 ASCII=0 OVERLAP=1)
+// canary 0xfffffe00abcdef00 seen as RAW - the scanner is validated against a known positive
+```
+
+The fixture plants the same leak twice, as hex text and as a word inside a binary blob,
+alongside the three standing false positives: a sign-extended counter, eight printable
+bytes that land in range, and a byte-shifted view of the planted pointer. All three are
+classified out, and the two real values survive.
+
+**Always pass `--canary`.** On this seam the expected answer is "nothing", so a clean sweep
+and a broken scanner are the same output. Without a planted positive the negative is not
+evidence, and `vascan` refuses to let you quote it — it exits non-zero when the canary does
+not come back.
+
+### Before a campaign: measure, do not assume (§3b)
+
+Before fuzzing a parser for a week, hand-build the inputs it is *supposed* to reject and
+count how many it does. All of them detected means move on. And where the question is
+whether something initialises what it returns:
+
+```sh
+python3 -I tools/poison.py fill out.bin --size 256     # 0xAA, not zero
+<run the operation>
+python3 -I tools/poison.py diff out.bin --expect 0x0-0x40
+```
+
+```
+WRITTEN   0x000000-0x000040      64 bytes
+INTACT    0x000040-0x000100     192 bytes   <- still the poison: never written
+// 192 intact byte(s) in 1 region(s). If any of this is handed back to a caller, THAT is
+// the disclosure - in a real run those bytes hold whatever was there before.
+```
+
+"Partially initialised" is not a finding until it is this map, and `--expect` turns the
+reading into an assertion a harness can fail on.

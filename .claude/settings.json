@@ -23,7 +23,8 @@
       "Bash(*asbflag deliver *)",
       "Bash(*asbflag race *)",
       "Bash(*asbflag rehearse *)",
-      "Bash(*asbflag standalone *)"
+      "Bash(*asbflag standalone *)",
+      "Bash(*poison.py fill *)"
     ],
     "deny": [
       "Bash(python3 -I bin/asbflag fire:*)",

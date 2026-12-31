@@ -58,6 +58,10 @@ run('fnbounds', KC, '%#x' % INFO['text'], HI, save='bounds.all')
 run('dis', KC, '%#x' % INFO['text'], '0x2000', save='all.dis')
 open(f('roots'), 'w').write('%s _bug_argsize\n%s _ok_argsize\n' % (x('_bug_argsize'), x('_ok_argsize')))
 open(f('not-a-listing'), 'w').write('hello\n')
+# the EXPORTED interface, as §9 step 4 requires: a private method is not reachable surface
+open(f('entries'), 'w').write(''.join('%s %s\n' % (x(n), n) for n in
+                                      ('_svc_gated', '_svc_wrapped', '_svc_ungated')))
+run('dispscan', NOTABLES, save='tables.none')
 
 CHECKS = []
 def check(name, tool, args, want, rc=0):
@@ -77,7 +81,8 @@ check('guardscan flags the unchecked index only', 'guardscan', (KC, LO, HI),
       lambda o: names(o, r'^UNGUARDED.*idx=\S+\s+(\S+)') == ['_bug_index']
       and names(o, r'^GUARDED.*idx=\S+\s+(\S+)') == ['_ok_index'])
 check('lencheck flags the one-sided bound only', 'lencheck', (KC, LO, HI, '--bounds', f('bounds')),
-      lambda o: names(o, r'^ONESIDED.*fn=(\S+)') == ['_bug_argsize', '_bug_len_onesided', '_ok_argsize'])
+      lambda o: names(o, r'^ONESIDED.*fn=(\S+)') == ['_bug_argsize', '_bug_double_fetch',
+                                                     '_bug_len_onesided', '_ok_argsize'])
 check('inoutlen flags the trusted write-back only', 'inoutlen', (KC, LO, HI, '--bounds', f('bounds')),
       lambda o: names(o, r'^HIT.* in (\S+)') == ['_bug_inout'])
 check('argsize flags the uncompared input size only', 'argsize', (KC, f('roots')),
@@ -123,6 +128,33 @@ check('rcallgraph walks back to the callers', 'rcallgraph',
       lambda o: '_bug_inout' in o and '_bug_index' not in o)
 check('taintparams lists functions taking a type', 'taintparams', ('IOExternalMethodArguments',),
       lambda o: x(OKC + mk.EXTM) in o and x('_bug_index') not in o)
+check('cmpwrap flags the narrow add under a wide compare', 'cmpwrap',
+      (KC, LO, HI, '--bounds', f('bounds'), '--all'),
+      lambda o: names(o, r'^WRAPS.*fn=(\S+)') == ['_bug_cmp_narrow']
+      and names(o, r'^safe.*fn=(\S+)') == ['_ok_cmp_wide'])
+check('dstalloc closes the self-sized destination', 'dstalloc',
+      (KC, LO, HI, '--bounds', f('bounds'), '--all'),
+      lambda o: names(o, r'^SELF-SIZED.*fn=(\S+)') == ['_ok_dst_selfsized']
+      and names(o, r'^FIXED-DST.*fn=(\S+)') == ['_bug_dst_fixed'])
+check('dblfetch flags the field read twice', 'dblfetch', (KC, LO, HI, '--bounds', f('bounds')),
+      lambda o: names(o, r'^DOUBLE.*fn=(\S+)') == ['_bug_double_fetch'])
+check('bsafescan attributes the trap to its function', 'bsafescan',
+      (KC, LO, HI, '--bounds', f('bounds'), '--all-imms'),
+      lambda o: names(o, r'^TRAP.*#0x5500\s+(\S+)') == ['_bug_bounds_trap'] and '#0x5500  x1' in o)
+check('bsafescan says what a zero does NOT mean', 'bsafescan',
+      (KC, LO, HI, '--imm', '0x7700-0x77ff'),
+      lambda o: "NOT 'no bounds checks'" in o and '0 trap(s)' in o)
+check('matchscan calls a kext with handlers swept', 'matchscan', (KC, f('tables')),
+      lambda o: re.search(r'^SWEPT\s+com\.example\.fixture', o, re.M))
+check('matchscan flags a kext no user-client sweep reaches', 'matchscan',
+      (NOTABLES, f('tables.none')),
+      lambda o: re.search(r'^UNSWEPT\s+com\.example\.fixture', o, re.M))
+check('authzscan names the sibling that skips the gate', 'authzscan',
+      (KC, '--gate', '_check_authz', '--entries', f('entries'), '--bounds', f('bounds'),
+       '--lo', LO, '--hi', HI, '--protected'),
+      lambda o: names(o, r'^UNGATED\s+0x\S+\s+(\S+)') == ['_svc_ungated']
+      and names(o, r'^PROTECTED\s+0x\S+\s+(\S+)') == ['_svc_gated', '_svc_wrapped']
+      and 'at depth 2' in o)
 loud('entryscan fails when no table exists', 'entryscan', NOTABLES)
 loud('dispscan fails when no table exists', 'dispscan', NOTABLES)
 loud('pacdisc fails on an unmapped range', 'pacdisc', '0x1234', '0x1000', '0x2000', KC)
@@ -131,6 +163,10 @@ loud('copysites fails on a file that is not a listing', 'copysites', f('not-a-li
 KTEXT = ('%#x' % INFO['text'], '%#x' % (INFO['text'] + 0x40))      # code with no copy call in it
 loud('lencheck fails when it sees no copy call', 'lencheck', KC, *KTEXT)
 loud('inoutlen fails when it sees no copy call', 'inoutlen', KC, *KTEXT, '--bounds', f('bounds.all'))
+loud('dstalloc fails when it sees no copy call', 'dstalloc', KC, *KTEXT)
+loud('cmpwrap fails when it sees no compare', 'cmpwrap', KC, *KTEXT)
+loud('matchscan fails on a file with no fileset entry', 'matchscan', f('not-a-listing'))
+loud('authzscan fails on a gate it cannot resolve', 'authzscan', KC, '--gate', '_no_such_gate')
 for t in ('cppscan', 'idxscan', 'uafscan'):
     loud('%s fails on an unreadable file' % t, t, f('absent.c'))
 

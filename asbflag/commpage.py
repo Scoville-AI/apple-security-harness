@@ -100,6 +100,19 @@ def report(out=None, mask=None, control_bits=None, save=True):
             else ("derived, nearest #%d (hamming %d)" % (s["pool_index"], s["hamming_to_nearest"]))
         print("  +%#05x  %-24s %s   %s" % (off, name, s["value"], tag))
 
+    # A live read is the cheap confirmation that a table harvested on an older
+    # build still describes this one: exact hits can only come from the table.
+    was, now, same = pool.drift()
+    if same is False:
+        exact = sum(1 for off, _n, _d in SLOTS
+                    if rec["slots"]["+%#05x" % off]["pool"] == "exact")
+        if exact:
+            out.kv("stored table", "harvested on %s, %d of 4 live slots are exact entries "
+                                   "-> it still holds on %s" % (was, exact, now))
+        else:
+            out.kv("stored table", "harvested on %s and NO live slot is an exact entry - "
+                                   "re-harvest before quoting it (§15)" % was)
+
     kern = util.parse_u64(rec["slots"]["+0x330"]["value"])
     user = util.parse_u64(rec["slots"]["+0x320"]["value"])
 

@@ -52,6 +52,22 @@ def values(d=None):
     return [util.parse_u64(x) for x in d["entries"]]
 
 
+def drift(d=None):
+    """Compare the build the table was harvested on against the live build.
+
+    The table is a property of the kernel you are RUNNING, so a stored table
+    carries the build it came from. When those differ the table is not wrong -
+    it is unverified, and the two cases need different words. Returns
+    (harvested_build, live_build, same) with same=None when either is unknown.
+    """
+    d = d or load()
+    was = d.get("build")
+    now = util.sw_vers().get("BuildVersion")
+    if not was or not now:
+        return was, now, None
+    return was, now, was == now
+
+
 def classify(v, d=None):
     """Return (kind, index, hamming) for a slot value against the pool.
 

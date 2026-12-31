@@ -223,6 +223,15 @@ def main(argv=None):
             out.head("flag value pool (%s)" % d.get("source", "?"))
             for i, v in enumerate(pool.values(d)):
                 out.kv("#%d" % i, util.h64(v))
+            was, now, same = pool.drift(d)
+            if same is False:
+                out.kv("harvested on build", "%s   LIVE BUILD IS %s" % (was, now))
+                out.rule("this table is UNVERIFIED on the build you are running - not known "
+                         "wrong, not known right. `asbflag commpage` tells you whether the "
+                         "live slots still land in it; `pool --harvest <kc> --save --build %s` "
+                         "settles it (§15)." % now)
+            elif same:
+                out.kv("harvested on build", "%s   same as the live build" % was)
             out.note("8 public constants. A bare register match is weak evidence; a "
                      "pre-fire record naming the value is the claim (§15).")
     elif a.subcmd == "ceiling":

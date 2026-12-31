@@ -11,7 +11,7 @@ commands. It works with any AI agent, or with none.
 ```
 python3 -I bin/asbflag plan        # the order of work
 python3 -I bin/asbflag doc         # list METHODOLOGY sections; `doc 4` prints one
-./tests/selftest.sh                # 82 assertions, all non-destructive
+./tests/selftest.sh                # 107 assertions, all non-destructive
 ```
 
 `docs/WALKTHROUGH.md` shows the whole loop end to end on the bundled synthetic
@@ -55,14 +55,21 @@ for the optional Apple Security Bounty target-flag workflow in METHODOLOGY §15.
    running as the trigger's own user crosses nothing. Promote it into a privileged
    consumer, fire from a standard account, and prove the client's uid from the system
    log (`asbflag attribute`), never from how you launched it (§8).
-10. **Invent nothing about the vendor's advisories.** No CVE number, component name or
+10. **Never write a synthetic record into the real log.** The pre-fire log in `state/`
+    is evidence. Point `ASB_STATE` at a throwaway directory for anything exploratory -
+    a test prediction names this boot's live value and cannot be told from a real one
+    afterwards (§6).
+11. **On the §9/§9b seams, every negative needs a planted positive.** Those sweeps are
+    expected to come back empty, so an unvalidated clean sweep and a broken scanner are
+    the same result. Pass `vascan --canary`, and say which channels you covered (§3).
+12. **Invent nothing about the vendor's advisories.** No CVE number, component name or
     fixed-in version that was not read in a real advisory. An empty row beats a
     fabricated one (§12).
 
 ## Layout
 
 ```
-METHODOLOGY.md        the 15-section source of truth; the harness implements it
+METHODOLOGY.md        the 17-section source of truth; the harness implements it
 bin/asbflag           the CLI (stdlib only, macOS)
 asbflag/              its modules, one per methodology area
 tools/                binary-analysis scripts + userspace probes

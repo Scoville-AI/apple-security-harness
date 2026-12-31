@@ -1,6 +1,6 @@
 ---
 name: asb-hunt
-description: Master router for finding, proving and reporting an operating-system security defect. Use at the START of any hunting session, when deciding whether a bug can be evidenced at all, when a crash has just landed, or when unsure which step comes next. Routes to asb-kernel-surface, asb-kc-ground-truth, asb-delivery-path, asb-planting-spots, asb-bit-ceiling, asb-evidence, asb-privileged-consumer and asb-submission, and drives the asbflag harness.
+description: Master router for finding, proving and reporting an operating-system security defect. Use at the START of any hunting session, when deciding whether a bug can be evidenced at all, when a crash has just landed, or when unsure which step comes next. Routes to asb-kernel-surface, asb-kc-ground-truth, asb-delivery-path, asb-planting-spots, asb-bit-ceiling, asb-evidence, asb-privileged-consumer, asb-authz-seam and asb-submission, and drives the asbflag harness.
 ---
 
 # Bug hunting — router
@@ -26,6 +26,7 @@ which on AArch64 keeps its old value. So "my bug is only an out-of-bounds read" 
 | situation | go to |
 |---|---|
 | no target yet, looking for something worth attacking | **asb-kernel-surface** |
+| the corruption queue is thin, or the target is a service rather than a parser | **asb-authz-seam** (no crash, no reboot) |
 | have an address/symbol but not sure it is current | **asb-kc-ground-truth** |
 | bug exists; nothing has been delivered through the real tool yet | **asb-delivery-path** |
 | a crash exists; need to know where attacker data can live | **asb-planting-spots** |
